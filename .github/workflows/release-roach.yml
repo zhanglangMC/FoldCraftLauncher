@@ -1,0 +1,62 @@
+name: Roach Release Mobile
+
+on:
+  push:
+    paths:
+      - "scripts/release-trigger.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and release mobile apks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Apply roach patches
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || true
+          python3 scripts/roach_patch_ci.py
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: 17
+          cache: "gradle"
+
+      - name: Build arm64
+        run: |
+          chmod +x gradlew
+          ./gradlew assemblefordebug -Darch=arm64 --no-daemon
+          mkdir -p /tmp/apk
+          cp FCL/build/outputs/apk/fordebug/*.apk /tmp/apk/
+          rm -rf FCL/build/outputs/apk
+
+      - name: Build x86_64
+        run: |
+          ./gradlew assemblefordebug -Darch=x86_64 --no-daemon
+          cp FCL/build/outputs/apk/fordebug/*.apk /tmp/apk/
+          ls -lh /tmp/apk
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-${{ github.run_number }}
+          name: PCL 蟑螂之家 手机版 测试包 ${{ github.run_number }}
+          body: |
+            调试签名测试包，直接下载安装即可：
+
+            - arm64-v8a：真机（安卓手机）
+            - x86_64：模拟器（雷电 / MuMu）
+
+            安装前请先卸载旧版本，否则可能装不上。
+          files: |
+            /tmp/apk/*.apk
+          prerelease: true
