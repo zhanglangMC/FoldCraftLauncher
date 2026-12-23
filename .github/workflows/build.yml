@@ -17,7 +17,7 @@ jobs:
     name: Build for ${{matrix.arch}}
     strategy:
       matrix:
-        arch: ["arm64"]
+        arch: ["arm64", "x86_64"]
       fail-fast: false
     env:
       FCL_KEYSTORE_PASSWORD: ${{ secrets.FCL_KEYSTORE_PASSWORD }}
@@ -33,7 +33,7 @@ jobs:
 
       - name: Apply roach patches
         run: |
-          python3 -m pip install --quiet pillow
+          python3 -m pip install --quiet --break-system-packages pillow || true
           python3 scripts/roach_patch_ci.py
 
       - name: Set up JDK 17
@@ -60,4 +60,3 @@ jobs:
         with:
           name: app-${{matrix.arch}}
           path: FCL/build/outputs/apk/*/*
-        #  retention-days: 1
