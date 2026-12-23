@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """PCL 蟑螂之家（手机版）构建期改造脚本。
 
-在 FCL 上游源码检出后执行：改应用名/包名/版本、换深色配色、
+在 FCL 上游源码检出后执行：改应用名/包名/版本、清掉残留品牌字样、换深色配色、
 把卡片背景与启动图转深、默认夜间模式、替换图标。
 幂等：重复执行结果一致。
 """
@@ -16,6 +16,7 @@ MAIN = ROOT / "FCL/src/main"
 ICON_URL = "https://aka.doubaocdn.com/s/RgyiMvh0BS"
 
 APP_NAME = "PCL 蟑螂之家"
+BRAND = "蟑螂之家"
 APP_ID = "com.roach.pclmobile"
 VERSION_CODE = 100
 VERSION_NAME = "0.1.0"
@@ -47,17 +48,20 @@ def main():
     g.write_text(t, encoding="utf-8")
     print("[ok] build.gradle.kts 包名/版本")
 
-    # 2) 应用名
+    # 2) 应用名（容忍 translatable 属性写法差异）+ 清除残留品牌字样
     for xml in (MAIN / "res").glob("values*/strings.xml"):
         s = xml.read_text(encoding="utf-8")
         s2 = re.sub(
-            r'(<string name="app_name" translatable="false">)[^<]*(</string>)',
-            r"\g<1>" + APP_NAME + r"\g<2>",
+            r'(<string name="app_name"[^>]*>)[^<]*(</string>)',
+            lambda m: m.group(1) + APP_NAME + m.group(2),
             s,
         )
+        # 界面里剩下的 Fold Craft Launcher / FCL 品牌字样统一换成蟑螂之家
+        s2 = s2.replace("Fold Craft Launcher", BRAND)
+        s2 = s2.replace("FoldCraftLauncher", BRAND)
         if s2 != s:
             xml.write_text(s2, encoding="utf-8")
-            print(f"[ok] {xml.relative_to(ROOT)} 应用名")
+            print(f"[ok] {xml.relative_to(ROOT)} 应用名/品牌字样")
 
     # 3) 关于页署名
     for name in ("values/strings.xml", "values-zh/strings.xml"):
